@@ -221,7 +221,7 @@ table.rank{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 // ===================== HIER ANPASSEN =====================
-const APP_VERSION = "1.9.0";
+const APP_VERSION = "1.9.1";
 const NAME = "Mama";          // wird in Überschrift und Weihnachtsgruß verwendet
 const JAHR = 2026;            // Dezember dieses Jahres
 // Firebase-Zugangsdaten (Firebase-Konsole > Projekteinstellungen > Deine Apps > Web-App > Konfiguration)
@@ -238,25 +238,25 @@ const FIREBASE_CONFIG = {
 const WOERTER = [
   ["ADVENT","Bedeutet übersetzt „Ankunft“."],
   ["DOCHT","Ohne ihn brennt keine Kerze."],
-  ["STROH","Daraus bastelt man Sterne, und darauf lag das Kind."],
-  ["ZWEIG","Heute ist Barbaratag: Man schneidet ihn vom Kirschbaum."],
-  ["MITRA","Die hohe Mütze des heiligen Nikolaus."],
+  ["STROH","Sternenbestandteil"],
+  ["ZWEIG","Barbaratag"],
+  ["MITRA","Nikolaus"],
   ["BISCHOF","Dieses Amt hatte der heilige Nikolaus."],
-  ["PROPHET","Jesaja war einer und kündigte den Messias an."],
+  ["PROPHET","Jesaja"],
   ["PSALM","Eins von 150 Liedgebeten im Alten Testament."],
-  ["PARUSIE","Fachwort für die erwartete Wiederkunft Christi, ein Thema des Advents."],
+  ["PARUSIE","Wiederkunft Christi"],
   ["HYMNE","Feierlicher Lobgesang."],
-  ["KOMET","Hat einen Schweif und wird gern über die Krippe gemalt."],
-  ["GLORIA","„… in excelsis Deo“, so sangen die Engel."],
-  ["LICHT","Heute ist Luciafest: Die Heilige bringt es in die Dunkelheit."],
+  ["KOMET","Schweif über der Krippe"],
+  ["GLORIA","Gesang der Engel"],
+  ["LICHT","Luciafest"],
   ["ALTAR","Darauf stehen in der Kirche Kerzen und Kreuz."],
   ["HIRTE","Hütete nachts auf dem Feld die Schafe."],
-  ["BOGEN","Erzgebirgischer Lichterschmuck fürs Fenster: Schwib…"],
-  ["WINDEL","Darin wickelte Maria das Neugeborene."],
-  ["WEISE","Kam mit zwei anderen aus dem Morgenland und folgte dem Stern."],
+  ["BOGEN","Erzgebirgischer Lichterschmuck"],
+  ["RORATE","Adventsmesse bei Kerzenschein"],
+  ["WEISE","Sternenverfolger"],
   ["SEGEN","Die Sternsinger schreiben ihn mit Kreide an die Tür."],
   ["KRIPPE","Futtertrog, in den das Kind gelegt wurde."],
-  ["MYRRHE","Bitteres Harz, eines der drei Geschenke."],
+  ["MYRRHE","Bitteres Harz"],
   ["ESEL","Stand neben dem Ochsen im Stall."],
   ["KAISER","Augustus gab als solcher den Befehl zur Volkszählung."],
   ["METTE","Gottesdienst in der Heiligen Nacht: Christ…"]
@@ -408,6 +408,7 @@ function submit(){
 function showResult(){
   const s=state[cur], word=WOERTER[cur-1][0], n=triesOf(cur), r=$("result");
   $("kb").hidden=true; updateTip();
+  $("hint").textContent = (s.tip ? "Tipp: " : "Der Tipp war: ") + WOERTER[cur-1][1];
   let html;
   if(s.done==="won") html=`<h3>Gelöst!</h3><p>Du hast <span class="sol">${word}</span> in ${n} ${n===1?"Versuch":"Versuchen"} erraten.</p>`;
   else html=`<h3>Schade!</h3><p>Das gesuchte Wort war <span class="sol">${word}</span>.</p>`;

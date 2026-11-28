@@ -92,7 +92,9 @@ table.rank{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums
 .daysum{margin:0;font-size:.95rem}
 .daysum b{color:var(--gold)}
 .len{margin:0;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:.8rem}
-.tipzone{display:flex;justify-content:center;min-height:40px}
+.tipzone{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;min-height:40px}
+.tipbtn.give{border-color:var(--berry);color:var(--snow);background:var(--berry)}
+.overbadge{display:inline-block;margin-top:3px;padding:1px 7px;border:1px solid var(--muted);border-radius:999px;color:var(--muted);font-size:.72rem;font-weight:800}
 .tipbtn{border:1px solid var(--gold);background:transparent;color:var(--gold);border-radius:999px;padding:8px 20px;font:700 .95rem var(--f-body);cursor:pointer;min-height:40px}
 .tipbtn:disabled{border-color:var(--line);color:var(--muted);cursor:default}
 .tipbtn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -180,7 +182,11 @@ table.rank{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums
   <div class="gmain">
     <p class="len" id="len"></p>
     <p class="hint" id="hint"></p>
-    <div class="tipzone"><button class="tipbtn" id="tipBtn" type="button" disabled>Tipp</button></div>
+    <div class="tipzone"><button class="tipbtn" id="tipBtn" type="button" disabled>Tipp</button><button class="tipbtn give" id="giveBtn" type="button" hidden>Aufgeben</button></div>
+    <div class="tipask" id="giveAsk" hidden>
+      <p><b>Wirklich aufgeben?</b><br>Dann wird das Wort aufgedeckt und das Türchen zählt als nicht gelöst.</p>
+      <div class="btns"><button class="gbtn" id="giveNo" type="button">Weiter raten</button><button class="gbtn gold" id="giveYes" type="button">Aufgeben</button></div>
+    </div>
     <div class="tipask" id="tipAsk" hidden>
       <p><b>Tipp aufdecken?</b><br>Für dieses Türchen gibt es dann einen Punkt weniger, und in der Bestenliste steht bei dir „mit Tipp“.</p>
       <div class="btns"><button class="gbtn" id="tipNo" type="button">Doch nicht</button><button class="gbtn gold" id="tipYes" type="button">Tipp aufdecken</button></div>
@@ -197,7 +203,7 @@ table.rank{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums
     <p>Errate das gesuchte Wort. Es hat <b>4 bis 7 Buchstaben</b>, wie viele, steht über dem Spielfeld. Du hast <b>einen Versuch mehr, als das Wort Buchstaben hat</b> (5 Buchstaben = 6 Versuche, 7 Buchstaben = 8 Versuche). Tippe ein echtes deutsches Wort ein und drücke <b>Senden</b>, Fantasiewörter werden nicht angenommen.</p>
     <div class="demo"><div class="tile absent">H</div><div class="tile correct">A</div><div class="tile absent">R</div><div class="tile present">F</div><div class="tile present">E</div></div>
     <p><b style="color:var(--hit)">Grün:</b> Buchstabe steht an der richtigen Stelle.<br><b style="color:var(--near)">Gelb:</b> kommt im Wort vor, aber woanders.<br><b style="color:var(--muted)">Grau:</b> kommt nicht vor.</p>
-    <p>Ä, Ö, Ü und ß zählen als eigene Buchstaben. Ab dem 3. Fehlversuch kannst du einen <b>Tipp</b> aufdecken, das kostet aber einen Punkt.</p>
+    <p>Ä, Ö, Ü und ß zählen als eigene Buchstaben. Ab dem 3. Fehlversuch kannst du einen <b>Tipp</b> aufdecken, das kostet aber einen Punkt. Sind alle Versuche verbraucht, darfst du in der <b>Verlängerung</b> weiterraten, so lange du willst (gibt keine Punkte mehr, zählt aber als gelöst), oder aufgeben.</p>
     <p>Jeden Tag im Dezember öffnet sich ein neues Türchen, bis Heiligabend. Unten auf der Seite siehst du die <b>Bestenliste</b> mit allen, die mitraten.</p>
     <div class="btns"><button class="gbtn gold" id="helpClose" type="button">Los geht's</button></div>
   </div>
@@ -221,7 +227,7 @@ table.rank{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 // ===================== HIER ANPASSEN =====================
-const APP_VERSION = "1.9.1";
+const APP_VERSION = "2.0.0";
 const NAME = "Mama";          // wird in Überschrift und Weihnachtsgruß verwendet
 const JAHR = 2026;            // Dezember dieses Jahres
 // Firebase-Zugangsdaten (Firebase-Konsole > Projekteinstellungen > Deine Apps > Web-App > Konfiguration)
@@ -277,7 +283,7 @@ const letters = w => Array.from(w);
 const lenOf = d => letters(WOERTER[d-1][0]).length;
 const maxOf = d => lenOf(d) + 1;
 const MAXALL = Math.max(...WOERTER.map((w,i)=>maxOf(i+1)));
-const ptsFor = (d,t) => t.won ? Math.max(1, maxOf(d)+1-t.n-(t.tip?1:0)) : 0;
+const ptsFor = (d,t) => (t.won && t.n<=maxOf(d)) ? Math.max(1, maxOf(d)+1-t.n-(t.tip?1:0)) : 0;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CODE = {c:"correct", p:"present", a:"absent"};
 // Wörterbuch-Prüfung: woerter.txt liegt neben der Seite (deutsche Wörter mit 4–7 Buchstaben inkl. gebeugter Formen)
@@ -370,6 +376,8 @@ function buildKb(){
 function paint(animLast){
   const s=state[cur], rows=$("board").children, keyState={}, rank={absent:1,present:2,correct:3};
   const muster=musterOf(cur), hasLetters=s.guesses.length>0;
+  const need=Math.max(maxOf(cur), muster.length+(s.done?0:1));
+  while(rows.length<need){ const row=document.createElement("div"); row.className="row"; row.style.gridTemplateColumns=`repeat(${lenOf(cur)},var(--t))`; for(let c=0;c<lenOf(cur);c++){ const t=document.createElement("div"); t.className="tile"; row.appendChild(t);} $("board").appendChild(row); }
   muster.forEach((m,ri)=>{
     const res=letters(m).map(x=>CODE[x]), L=hasLetters?letters(s.guesses[ri]):Array(lenOf(cur)).fill("");
     [...rows[ri].children].forEach((t,i)=>{
@@ -380,7 +388,7 @@ function paint(animLast){
     });
   });
   const ri=muster.length;
-  if(ri<maxOf(cur) && !s.done){ [...rows[ri].children].forEach((t,i)=>{ t.textContent=input[i]||""; t.className="tile"+(input[i]?" filled":""); }); }
+  if(!s.done){ [...rows[ri].children].forEach((t,i)=>{ t.textContent=input[i]||""; t.className="tile"+(input[i]?" filled":""); }); if(ri>=maxOf(cur)) rows[ri].scrollIntoView({block:"nearest"}); }
   const applyKeys=()=>document.querySelectorAll(".kk").forEach(b=>{ b.classList.remove("correct","present","absent"); if(keyState[b.dataset.k]) b.classList.add(keyState[b.dataset.k]); });
   const T=lenOf(cur)*250+300;
   if(animLast) setTimeout(applyKeys,T); else applyKeys();
@@ -399,18 +407,20 @@ function submit(){
   const g=input.join("");
   if(WORTLISTE && g!==word && !WORTLISTE.has(g)){ const row=$("board").children[s.guesses.length]; row.classList.remove("shake"); void row.offsetWidth; row.classList.add("shake"); toast(`„${g}“ steht nicht im Wörterbuch.`); return; }
   s.guesses.push(g); input=[];
-  if(g===word) s.done="won"; else if(s.guesses.length>=maxOf(cur)) s.done="lost";
+  if(g===word) s.done="won";
+  const overNow = !s.done && s.guesses.length===maxOf(cur);
   if(s.done){ s.zeit=Date.now(); }
   save(); busy=true; paint(true);
   if(s.done) pushResult(cur);
-  setTimeout(()=>{ busy=false; if(s.done==="won") toast(["Wunderbar!","Großartig!","Sehr gut!","Prima!","Geschafft!","Puh, gerade noch!"][Math.min(5, s.guesses.length-1 - Math.max(0, maxOf(cur)-6))]); }, lenOf(cur)*250+300);
+  setTimeout(()=>{ busy=false; if(overNow) toast("Alle regulären Versuche sind aufgebraucht. Du kannst weiterraten oder aufgeben.",3500); if(s.done==="won" && s.guesses.length>maxOf(cur)) toast("Geschafft, mit Ausdauer!"); else if(s.done==="won") toast(["Wunderbar!","Großartig!","Sehr gut!","Prima!","Geschafft!","Puh, gerade noch!"][Math.min(5, s.guesses.length-1 - Math.max(0, maxOf(cur)-6))]); }, lenOf(cur)*250+300);
 }
 function showResult(){
   const s=state[cur], word=WOERTER[cur-1][0], n=triesOf(cur), r=$("result");
   $("kb").hidden=true; updateTip();
   $("hint").textContent = (s.tip ? "Tipp: " : "Der Tipp war: ") + WOERTER[cur-1][1];
   let html;
-  if(s.done==="won") html=`<h3>Gelöst!</h3><p>Du hast <span class="sol">${word}</span> in ${n} ${n===1?"Versuch":"Versuchen"} erraten.</p>`;
+  if(s.done==="won" && n>maxOf(cur)) html=`<h3>Gelöst!</h3><p>Du hast <span class="sol">${word}</span> in der Verlängerung nach ${n} Versuchen erraten. Dafür gibt es keine Punkte, aber es zählt als gelöst.</p>`;
+  else if(s.done==="won") html=`<h3>Gelöst!</h3><p>Du hast <span class="sol">${word}</span> in ${n} ${n===1?"Versuch":"Versuchen"} erraten.</p>`;
   else html=`<h3>Schade!</h3><p>Das gesuchte Wort war <span class="sol">${word}</span>.</p>`;
   const others = Object.entries(players).filter(([id,p])=>id!==myId && p && p.name && p.tage && p.tage[cur]).length;
   if(others) html+=`<p>${others} ${others===1?"andere hat":"andere haben"} dieses Türchen auch schon geschafft. Schau in die Bestenliste!</p>`;
@@ -421,7 +431,7 @@ function showResult(){
   $("back2").onclick=()=>{ selDay=cur; closeGame(); };
   $("copyBtn").onclick=()=>{
     const grid=musterOf(cur).map(m=>letters(m).map(x=>x==="c"?"🟩":x==="p"?"🟨":"⬛").join("")).join("\n");
-    const txt=`Advents-Wördle Türchen ${cur}: ${s.done==="won"?n:"X"}/${maxOf(cur)}\n${grid}`;
+    const txt=`Advents-Wördle Türchen ${cur}: ${s.done==="won"?(n>maxOf(cur)?n+" (Verlängerung)":n):"X"}/${maxOf(cur)}\n${grid}`;
     const ok=()=>toast("Kopiert! Jetzt z. B. in WhatsApp einfügen.",2200);
     try{ navigator.clipboard.writeText(txt).then(ok,()=>toast("Kopieren hat nicht geklappt.")); }catch(e){ toast("Kopieren hat nicht geklappt."); }
   };
@@ -535,7 +545,7 @@ function renderStats(){
   let place=0, lastKey=null;
   ps.forEach((p,i)=>{ const key=p.pts+"|"+p.avg; if(key!==lastKey){ place=i+1; lastKey=key; }
     html+=`<tr class="${p.id===myId?"me":""}"><td><span class="place p${place<=3?place:""}">${place}</span></td><td>${esc(p.name)}${p.id===myId?" (du)":""}</td><td class="pts">${p.pts}</td><td>${p.won}/${p.played}</td><td>${fmtAvg(p.avg)}</td><td class="${p.tips?"tips":""}">${p.tips||"–"}</td></tr>`; });
-  html+=`</tbody></table></div><p class="note">Punkte pro Türchen: Wer im letzten möglichen Versuch löst, bekommt 1 Punkt, für jeden Versuch weniger einen mehr. Bei 6 Versuchen gibt es also für 1 Versuch 6 Punkte, bei 8 Versuchen 8 Punkte. Mit Tipp gibt es einen Punkt weniger, nicht gelöst zählt 0.</p></div>`;
+  html+=`</tbody></table></div><p class="note">Punkte pro Türchen: Wer im letzten möglichen Versuch löst, bekommt 1 Punkt, für jeden Versuch weniger einen mehr. Bei 6 Versuchen gibt es also für 1 Versuch 6 Punkte, bei 8 Versuchen 8 Punkte. Wer in der Verlängerung löst, bekommt 0 Punkte, hat das Türchen aber gelöst. Mit Tipp gibt es einen Punkt weniger, nicht gelöst zählt 0.</p></div>`;
 
   // 2) Rekorde
   const all=[]; ps.forEach(p=>Object.entries(p.tage).forEach(([d,t])=>all.push({p, d:+d, t})));
@@ -545,7 +555,7 @@ function renderStats(){
     const b=wins.slice().sort((a,b)=>a.t.n-b.t.n || (a.t.zeit||0)-(b.t.zeit||0))[0];
     recs.push(["Volltreffer", esc(b.p.name), `Türchen ${b.d} in nur ${b.t.n} ${b.t.n===1?"Versuch":"Versuchen"}`]);
   }
-  const perDay={}; all.forEach(x=>{ (perDay[x.d]=perDay[x.d]||[]).push(x.t.won?x.t.n:maxOf(x.d)+1); });
+  const perDay={}; all.forEach(x=>{ (perDay[x.d]=perDay[x.d]||[]).push(x.t.won?x.t.n:Math.max(x.t.n,maxOf(x.d))+1); });
   const dayAvg=Object.entries(perDay).map(([d,a])=>({d:+d, avg:a.reduce((s,v)=>s+v,0)/a.length, n:a.length}));
   if(dayAvg.length>=2){
     const hard=dayAvg.slice().sort((a,b)=>b.avg-a.avg)[0], easy=dayAvg.slice().sort((a,b)=>a.avg-b.avg)[0];
@@ -566,9 +576,9 @@ function renderStats(){
   if(recs.length) html+=`<div class="panel"><h3>Rekorde</h3><div class="recs">${recs.map(r=>`<div class="rec"><span class="k">${r[0]}</span><span class="v">${r[1]}</span><span class="d">${r[2]}</span></div>`).join("")}</div></div>`;
 
   // 3) Verteilung der Versuche
-  const dist=Array(MAXALL+1).fill(0); all.forEach(x=>{ dist[x.t.won?Math.min(MAXALL,Math.max(1,x.t.n))-1:MAXALL]++; });
+  const dist=Array(MAXALL+2).fill(0); all.forEach(x=>{ dist[!x.t.won?MAXALL+1:(x.t.n>maxOf(x.d)?MAXALL:Math.max(1,x.t.n)-1)]++; });
   const max=Math.max(...dist,1), topI=dist.indexOf(Math.max(...dist));
-  html+=`<div class="panel"><h3>So viele Versuche wurden gebraucht</h3><div class="dist">${dist.map((v,i)=>`<div class="bar${i===topI&&v?" top":""}"><span style="background:none;padding:0;min-width:0;text-align:left">${i<MAXALL?i+1:"X"}</span><span style="width:${Math.max(8,v/max*100)}%">${v}</span></div>`).join("")}</div><p class="note">Alle ${all.length} gespielten Rätsel aller Mitspielerinnen und Mitspieler, davon ${all.filter(x=>x.t.tip).length} mit Tipp. X = nicht gelöst.</p></div>`;
+  html+=`<div class="panel"><h3>So viele Versuche wurden gebraucht</h3><div class="dist">${dist.map((v,i)=>`<div class="bar${i===topI&&v?" top":""}"><span style="background:none;padding:0;min-width:0;text-align:left">${i<MAXALL?i+1:i===MAXALL?"V":"X"}</span><span style="width:${Math.max(8,v/max*100)}%">${v}</span></div>`).join("")}</div><p class="note">Alle ${all.length} gespielten Rätsel aller Mitspielerinnen und Mitspieler, davon ${all.filter(x=>x.t.tip).length} mit Tipp. V = in der Verlängerung gelöst, X = nicht gelöst.</p></div>`;
 
   // 4) Türchen im Vergleich
   const openDays=[]; for(let d=1;d<=24;d++) if(isOpen(d) || perDay[d]) openDays.push(d);
@@ -590,7 +600,7 @@ function renderDay(ps){
   const tipped=rows.filter(r=>r.t.tip).length;
   let html=`<p class="daysum">Türchen ${d}: <b>${solved} von ${rows.length}</b> haben das Wort gefunden${tipped?`, <b>${tipped}</b> davon mit Tipp`:", alle ohne Tipp"}.</p>`;
   if(!mine && !VORSCHAU){ box.innerHTML=html+`<p class="note">Löse das Türchen zuerst selbst, dann siehst du hier, wie die anderen abgeschnitten haben.</p>`; return; }
-  html+=`<div class="dayrows">`+rows.map(r=>`<div class="dayrow"><span class="nm">${esc(r.p.name)}${r.p.id===myId?" (du)":""}</span>${miniGrid(r.t.muster)}<span class="res">${r.t.won?`<b>${r.t.n}</b> ${r.t.n===1?"Versuch":"Versuche"}`:"nicht gelöst"}${r.t.tip?`<br><span class="tipbadge">mit Tipp</span>`:""}</span></div>`).join("")+`</div>`;
+  html+=`<div class="dayrows">`+rows.map(r=>`<div class="dayrow"><span class="nm">${esc(r.p.name)}${r.p.id===myId?" (du)":""}</span>${miniGrid(r.t.muster)}<span class="res">${r.t.won?`<b>${r.t.n}</b> ${r.t.n===1?"Versuch":"Versuche"}${r.t.n>maxOf(d)?`<br><span class="overbadge">Verlängerung</span>`:""}`:"nicht gelöst"}${r.t.tip?`<br><span class="tipbadge">mit Tipp</span>`:""}</span></div>`).join("")+`</div>`;
   box.innerHTML=html;
 }
 
@@ -598,15 +608,21 @@ function renderDay(ps){
 $("back").onclick=closeGame;
 function updateTip(){
   const s=state[cur], btn=$("tipBtn");
-  $("tipAsk").hidden=true;
-  if(!s || s.done || s.tip){ btn.parentNode.hidden=true; return; }
-  btn.parentNode.hidden=false;
+  $("tipAsk").hidden=true; $("giveAsk").hidden=true;
+  const over = s && !s.done && triesOf(cur)>=maxOf(cur);
+  $("giveBtn").hidden=!over;
+  btn.hidden = !s || !!s.done || !!s.tip;
+  btn.parentNode.hidden = btn.hidden && !over;
+  if(btn.hidden) return;
   const need=3-triesOf(cur);
   if(need>0){ btn.disabled=true; btn.textContent=`Tipp nach ${need} weiteren ${need===1?"Fehlversuch":"Fehlversuchen"}`; }
   else { btn.disabled=false; btn.textContent="Tipp anzeigen"; }
 }
 $("tipBtn").onclick=()=>{ if(busy) return; $("tipBtn").parentNode.hidden=true; $("tipAsk").hidden=false; $("tipYes").focus(); };
 $("tipNo").onclick=()=>updateTip();
+$("giveBtn").onclick=()=>{ if(busy) return; $("giveBtn").parentNode.hidden=true; $("giveAsk").hidden=false; $("giveNo").focus(); };
+$("giveNo").onclick=()=>updateTip();
+$("giveYes").onclick=()=>{ const s=state[cur]; s.done="lost"; s.zeit=Date.now(); input=[]; save(); pushResult(cur); buildBoard(); paint(false); };
 $("tipYes").onclick=()=>{ state[cur].tip=true; save(); $("hint").textContent="Tipp: "+WOERTER[cur-1][1]; updateTip(); };
 $("gHelp").onclick=()=>$("help").hidden=false;
 document.addEventListener("keydown",e=>{

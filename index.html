@@ -119,6 +119,8 @@ table.rank{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums
 .row{display:grid;grid-template-columns:repeat(5,var(--t));gap:6px}
 .tile{width:var(--t);height:var(--t);border:2px solid var(--line);border-radius:4px;display:grid;place-items:center;font:800 calc(var(--t)*.5) var(--f-body);color:var(--snow);background:transparent}
 .tile.filled{border-color:var(--muted);animation:pop .1s}
+.tile.cursor{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.row .tile{cursor:pointer}
 @keyframes pop{50%{transform:scale(1.08)}}
 .tile.correct,.tile.present,.tile.absent{border-color:transparent}
 .tile.correct{background:var(--hit)} .tile.present{background:var(--near);color:var(--night)} .tile.absent{background:var(--miss)}
@@ -126,9 +128,9 @@ table.rank{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums
 @keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
 .kb{display:grid;gap:6px;width:100%;max-width:520px;margin:0 auto;padding:4px 0}
 .krow{display:flex;gap:5px;justify-content:center}
-.kk{flex:1;max-width:46px;height:52px;border:0;border-radius:6px;background:var(--key);color:var(--key-fg);font:600 1.1rem var(--f-body);cursor:pointer;padding:0;touch-action:manipulation}
+.kk{flex:1;max-width:46px;height:52px;border:0;border-radius:6px;background:#4b6480;color:#fff;font:800 1.15rem var(--f-body);box-shadow:0 2px 0 rgba(0,0,0,.35);cursor:pointer;padding:0;touch-action:manipulation}
 .kk.wide{max-width:84px;flex:1.7;font-size:.95rem}
-.kk.correct{background:var(--hit)} .kk.present{background:var(--near);color:var(--night)} .kk.absent{background:var(--miss);color:var(--muted)}
+.kk.correct{background:var(--hit)} .kk.present{background:var(--near);color:var(--night)} .kk.absent{background:#141e29;color:#3b4856;box-shadow:none;text-decoration:line-through;text-decoration-thickness:2px}
 .result{width:100%;max-width:420px;margin:0 auto;background:var(--night-2);border:1px solid var(--line);border-radius:10px;padding:16px;text-align:center;display:grid;gap:10px}
 .result h3{margin:0;font-family:var(--f-display);font-size:2rem;color:var(--gold);font-weight:700}
 .result p{margin:0;line-height:1.45}
@@ -227,7 +229,7 @@ table.rank{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 // ===================== HIER ANPASSEN =====================
-const APP_VERSION = "2.0.0";
+const APP_VERSION = "2.1.0";
 const NAME = "Mama";          // wird in Überschrift und Weihnachtsgruß verwendet
 const JAHR = 2026;            // Dezember dieses Jahres
 // Firebase-Zugangsdaten (Firebase-Konsole > Projekteinstellungen > Deine Apps > Web-App > Konfiguration)
@@ -347,9 +349,10 @@ function renderCal(){
 }
 
 // ---------- Spiel ----------
-let cur=0, input=[], busy=false;
+let cur=0, input=[], pos=0, busy=false;
+function resetInput(){ input=Array(lenOf(cur)).fill(""); pos=0; }
 function openGame(d){
-  cur=d; input=[]; busy=false;
+  cur=d; resetInput(); busy=false;
   if(!state[d]) state[d]={guesses:[]};
   $("gtitle").textContent=`Türchen ${d}`;
   $("len").textContent=`Gesucht: Wort mit ${lenOf(d)} Buchstaben`;
@@ -388,25 +391,38 @@ function paint(animLast){
     });
   });
   const ri=muster.length;
-  if(!s.done){ [...rows[ri].children].forEach((t,i)=>{ t.textContent=input[i]||""; t.className="tile"+(input[i]?" filled":""); }); if(ri>=maxOf(cur)) rows[ri].scrollIntoView({block:"nearest"}); }
+  if(!s.done){ [...rows[ri].children].forEach((t,i)=>{ t.textContent=input[i]||""; t.className="tile"+(input[i]?" filled":"")+(i===pos?" cursor":""); }); if(ri>=maxOf(cur)) rows[ri].scrollIntoView({block:"nearest"}); }
   const applyKeys=()=>document.querySelectorAll(".kk").forEach(b=>{ b.classList.remove("correct","present","absent"); if(keyState[b.dataset.k]) b.classList.add(keyState[b.dataset.k]); });
   const T=lenOf(cur)*250+300;
   if(animLast) setTimeout(applyKeys,T); else applyKeys();
   if(s.done) setTimeout(showResult, animLast?T+100:0); else { $("result").hidden=true; $("kb").hidden=false; }
   updateTip();
 }
+$("board").addEventListener("click",e=>{
+  const t=e.target.closest(".tile"); if(!t || busy || !cur || state[cur].done) return;
+  const row=t.parentNode; if([...$("board").children].indexOf(row)!==triesOf(cur)) return;
+  pos=[...row.children].indexOf(t); paint(false);
+});
 function press(k){
   if(busy || !cur || state[cur].done) return;
-  if(k==="←"||k==="Backspace"){ input.pop(); paint(false); return; }
+  const L=lenOf(cur);
+  if(k==="←"||k==="Backspace"){
+    if(!input[pos]){ let j=pos-1; while(j>=0 && !input[j]) j--; if(j<0){ j=L-1; while(j>=0 && !input[j]) j--; } if(j>=0) pos=j; }
+    input[pos]=""; paint(false); return; }
+  if(k==="ArrowLeft"){ pos=Math.max(0,pos-1); paint(false); return; }
+  if(k==="ArrowRight"){ pos=Math.min(L-1,pos+1); paint(false); return; }
   if(k==="Senden"||k==="Enter"){ submit(); return; }
-  if(input.length<lenOf(cur)){ input.push(k); paint(false); }
+  input[pos]=k;
+  let next=-1; for(let j=1;j<L;j++){ const q=(pos+j)%L; if(!input[q]){ next=q; break; } }
+  pos = next>=0 ? next : Math.min(L-1,pos+1);
+  paint(false);
 }
 function submit(){
   const s=state[cur], word=WOERTER[cur-1][0];
-  if(input.length<lenOf(cur)){ const row=$("board").children[s.guesses.length]; row.classList.remove("shake"); void row.offsetWidth; row.classList.add("shake"); toast(`Das Wort braucht ${lenOf(cur)} Buchstaben.`); return; }
+  if(input.some(x=>!x)){ const row=$("board").children[s.guesses.length]; row.classList.remove("shake"); void row.offsetWidth; row.classList.add("shake"); toast(`Das Wort braucht ${lenOf(cur)} Buchstaben.`); return; }
   const g=input.join("");
   if(WORTLISTE && g!==word && !WORTLISTE.has(g)){ const row=$("board").children[s.guesses.length]; row.classList.remove("shake"); void row.offsetWidth; row.classList.add("shake"); toast(`„${g}“ steht nicht im Wörterbuch.`); return; }
-  s.guesses.push(g); input=[];
+  s.guesses.push(g); resetInput();
   if(g===word) s.done="won";
   const overNow = !s.done && s.guesses.length===maxOf(cur);
   if(s.done){ s.zeit=Date.now(); }
@@ -622,7 +638,7 @@ $("tipBtn").onclick=()=>{ if(busy) return; $("tipBtn").parentNode.hidden=true; $
 $("tipNo").onclick=()=>updateTip();
 $("giveBtn").onclick=()=>{ if(busy) return; $("giveBtn").parentNode.hidden=true; $("giveAsk").hidden=false; $("giveNo").focus(); };
 $("giveNo").onclick=()=>updateTip();
-$("giveYes").onclick=()=>{ const s=state[cur]; s.done="lost"; s.zeit=Date.now(); input=[]; save(); pushResult(cur); buildBoard(); paint(false); };
+$("giveYes").onclick=()=>{ const s=state[cur]; s.done="lost"; s.zeit=Date.now(); resetInput(); save(); pushResult(cur); buildBoard(); paint(false); };
 $("tipYes").onclick=()=>{ state[cur].tip=true; save(); $("hint").textContent="Tipp: "+WOERTER[cur-1][1]; updateTip(); };
 $("gHelp").onclick=()=>$("help").hidden=false;
 document.addEventListener("keydown",e=>{
@@ -630,7 +646,7 @@ document.addEventListener("keydown",e=>{
   if(!$("help").hidden){ if(e.key==="Escape"||e.key==="Enter"){ closeHelp(); } return; }
   if(!cur || e.ctrlKey || e.metaKey || e.altKey) return;
   if(e.key==="Escape"){ closeGame(); return; }
-  if(e.key==="Enter"||e.key==="Backspace"){ e.preventDefault(); press(e.key); return; }
+  if(["Enter","Backspace","ArrowLeft","ArrowRight"].includes(e.key)){ e.preventDefault(); press(e.key); return; }
   if(/^[a-zäöüß]$/i.test(e.key)){ press(e.key==="ß"?"ß":e.key.toUpperCase()); }
 });
 function closeHelp(){ $("help").hidden=true; state.seenHelp=true; save(); maybeAskName(); }

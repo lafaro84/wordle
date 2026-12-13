@@ -229,7 +229,7 @@ table.rank{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 // ===================== HIER ANPASSEN =====================
-const APP_VERSION = "2.1.0";
+const APP_VERSION = "2.2.0";
 const NAME = "Mama";          // wird in Überschrift und Weihnachtsgruß verwendet
 const JAHR = 2026;            // Dezember dieses Jahres
 // Firebase-Zugangsdaten (Firebase-Konsole > Projekteinstellungen > Deine Apps > Web-App > Konfiguration)
@@ -615,7 +615,6 @@ function renderDay(ps){
   const solved=rows.filter(r=>r.t.won).length;
   const tipped=rows.filter(r=>r.t.tip).length;
   let html=`<p class="daysum">Türchen ${d}: <b>${solved} von ${rows.length}</b> haben das Wort gefunden${tipped?`, <b>${tipped}</b> davon mit Tipp`:", alle ohne Tipp"}.</p>`;
-  if(!mine && !VORSCHAU){ box.innerHTML=html+`<p class="note">Löse das Türchen zuerst selbst, dann siehst du hier, wie die anderen abgeschnitten haben.</p>`; return; }
   html+=`<div class="dayrows">`+rows.map(r=>`<div class="dayrow"><span class="nm">${esc(r.p.name)}${r.p.id===myId?" (du)":""}</span>${miniGrid(r.t.muster)}<span class="res">${r.t.won?`<b>${r.t.n}</b> ${r.t.n===1?"Versuch":"Versuche"}${r.t.n>maxOf(d)?`<br><span class="overbadge">Verlängerung</span>`:""}`:"nicht gelöst"}${r.t.tip?`<br><span class="tipbadge">mit Tipp</span>`:""}</span></div>`).join("")+`</div>`;
   box.innerHTML=html;
 }
